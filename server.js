@@ -302,6 +302,10 @@ app.post("/api/applications", (req, res) => {
       .json({ error: "Job Title and Company are required." });
   }
 
+  const now = new Date().toISOString();
+  const initialStatus = status || "Saved";
+  const appliedStatuses = ["Applied", "Interview", "Offer"];
+
   const apps = readApplications();
   const entry = {
     id: crypto.randomUUID(),
@@ -313,10 +317,11 @@ app.post("/api/applications", (req, res) => {
     missingKeywords: Array.isArray(missingKeywords)
       ? missingKeywords.slice(0, 12)
       : [],
-    status: status || "Saved",
+    status: initialStatus,
     notes: String(notes || "").trim(),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    appliedAt: appliedStatuses.includes(initialStatus) ? now : null,
+    createdAt: now,
+    updatedAt: now,
   };
 
   apps.unshift(entry);
@@ -346,7 +351,21 @@ app.patch("/api/applications/:id", (req, res) => {
       apps[idx][key] = req.body[key];
     }
   }
-  apps[idx].updatedAt = new Date().toISOString();
+  const now = new Date().toISOString();
+  const appliedStatuses = ["Applied", "Interview", "Offer"];
+  if (req.body.status !== undefined) {
+    if (appliedStatuses.includes(req.body.status)) {
+      if (!apps[idx].appliedAt) {
+        apps[idx].appliedAt = apps[idx].updatedAt || now;
+        if (req.body.status === "Applied") {
+          apps[idx].appliedAt = now;
+        }
+      }
+    } else if (["Saved", "Tailoring"].includes(req.body.status)) {
+      apps[idx].appliedAt = null;
+    }
+  }
+  apps[idx].updatedAt = now;
   writeApplications(apps);
   res.json(apps[idx]);
 });
@@ -360,6 +379,18 @@ app.delete("/api/applications/:id", (req, res) => {
   }
   writeApplications(filtered);
   res.json({ deleted: true });
+});
+
+app.use((err, req, res, next) => {
+  if (err && err.code === "LIMIT_FILE_SIZE") {
+    return res
+      .status(400)
+      .json({ error: "File is too large. Maximum allowed size is 8 MB." });
+  }
+  if (err) {
+    return res.status(400).json({ error: err.message || "Request failed." });
+  }
+  next();
 });
 
 app.listen(PORT, () => {
