@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATS Score Finder & LinkedIn Job Tracker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">ATS</div>
+        <div>
+          <h1>ATS Score Finder</h1>
+          <p class="subtitle">Resume Matcher, AI Tailor & LinkedIn Application Tracker</p>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="analyzer">ATS Analyzer</button>
+        <button class="tab-btn" data-tab="tracker">Job Tracker <span id="tracker-count" class="pill">0</span></button>
+        <button class="tab-btn" data-tab="playbook">LinkedIn Playbook</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: ATS ANALYZER -->
+    <section id="tab-analyzer" class="tab-panel active">
+      <!-- Quick Job Search Bar (Chennai Priority 1 / Bengaluru Priority 2) -->
+      <div class="card search-launcher">
+        <div class="search-launcher-head">
+          <div>
+            <h3>Quick Fresh-Job Search (Past 24h)</h3>
+            <p class="subtitle">Open fresh jobs on LinkedIn &amp; Naukri, copy the JD below, score your resume, and send an HR DM</p>
+          </div>
+          <div class="search-controls">
+            <select id="search-role-select" style="width:auto;min-width:190px">
+              <option value="MERN Stack Developer">MERN Stack Developer</option>
+              <option value="React Node.js Developer">React + Node.js Developer</option>
+              <option value="React Developer">React.js Developer</option>
+              <option value="Software Engineer">Software Engineer</option>
+              <option value="React Native Developer">React Native Developer</option>
+              <option value="React Go Developer">React + Go Developer</option>
+            </select>
+            <select id="search-city-select" style="width:auto;min-width:160px">
+              <option value="Chennai">Chennai (Priority 1)</option>
+              <option value="Bengaluru">Bengaluru (Priority 2)</option>
+            </select>
+            <a id="linkedin-search-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="margin-top:0;text-decoration:none">LinkedIn (24h) ↗</a>
+            <a id="naukri-search-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-ghost" style="text-decoration:none;padding:9px 14px">Naukri ↗</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-grid">
+        <!-- Resume Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Your Resume</h2>
+            <button type="button" id="load-sample-btn" class="btn-ghost btn-sm">Load Sample</button>
+          </div>
+
+          <div id="local-resume-row" class="local-resume-row hidden">
+            <label class="local-resume-label" for="local-resume-select">Your Saved Resume Library (Chennai &amp; NewResume)</label>
+            <div class="local-resume-controls">
+              <select id="local-resume-select"></select>
+              <button type="button" id="load-local-resume-btn" class="btn-secondary" style="margin-top:0;white-space:nowrap">Load Resume</button>
+            </div>
+          </div>
+
+          <div id="drop-zone" class="drop-zone" tabindex="0">
+            <input type="file" id="resume-file" accept=".pdf,.docx,.txt,.md" hidden />
+            <div class="drop-icon">📄</div>
+            <p class="drop-title">Drop your resume here or <span class="link-text">browse file</span></p>
+            <p class="drop-hint">Supports PDF, DOCX, TXT (max 8 MB)</p>
+            <div id="file-badge" class="file-badge hidden">
+              <span id="file-name"></span>
+              <button type="button" id="clear-file-btn" title="Remove file">&times;</button>
+            </div>
+          </div>
+
+          <div class="divider"><span>OR PASTE RESUME TEXT</span></div>
+
+          <textarea
+            id="resume-text"
+            rows="10"
+            placeholder="Paste your full resume text here if you prefer not to upload a file..."
+          ></textarea>
+        </div>
+
+        <!-- Job Description Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2>2. Target Job Description</h2>
+            <span class="hint-tag">Paste from LinkedIn</span>
+          </div>
+
+          <div class="meta-row">
+            <input type="text" id="job-title" placeholder="Job Title (e.g. Senior Backend Engineer)" />
+            <input type="text" id="company-name" placeholder="Company (e.g. Stripe)" />
+          </div>
+          <input type="url" id="job-url" class="full-input" placeholder="LinkedIn Job URL (optional, for your tracker)" />
+
+          <textarea
+            id="job-description"
+            rows="9"
+            placeholder="Paste the complete LinkedIn job description, requirements, and responsibilities here..."
+          ></textarea>
+
+          <div class="ai-box">
+            <label class="checkbox-label">
+              <input type="checkbox" id="use-ai" checked />
+              <span>Include Gemini AI Rewrite Suggestions</span>
+              <span id="server-ai-status" class="pill hidden">API Key Configured ✓</span>
+            </label>
+            <div id="api-key-row" class="api-key-row hidden">
+              <input
+                type="password"
+                id="gemini-api-key"
+                placeholder="Gemini API Key (stored locally in your browser, or use GEMINI_API_KEY env)"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button id="analyze-btn" class="btn-primary">
+          <span class="btn-text">Calculate ATS Score</span>
+          <span class="spinner hidden" id="analyze-spinner"></span>
+        </button>
+        <p id="error-banner" class="error-banner hidden"></p>
+      </div>
+
+      <!-- LIVE ANALYSIS PROGRESS STEPPER -->
+      <section id="progress-card" class="card progress-card hidden">
+        <div class="card-header" style="margin-bottom:12px">
+          <div>
+            <h3>Analyzing Your Resume &amp; Job Match</h3>
+            <p class="subtitle" id="progress-subtitle">Running step-by-step ATS &amp; AI pipeline...</p>
+          </div>
+          <span class="pill" id="progress-timer">0.0s</span>
+        </div>
+        <div class="stepper">
+          <div class="step-row pending" id="step-row-1">
+            <div class="step-dot">1</div>
+            <div class="step-info">
+              <div class="step-title-line">
+                <strong>1. Extract Resume Text</strong>
+                <span class="step-status-pill" id="step-badge-1">Pending</span>
+              </div>
+              <p class="step-detail" id="step-detail-1">Waiting to parse PDF, DOCX, or text...</p>
+            </div>
+          </div>
+          <div class="step-row pending" id="step-row-2">
+            <div class="step-dot">2</div>
+            <div class="step-info">
+              <div class="step-title-line">
+                <strong>2. ATS Keyword, Section &amp; Mistake Scan</strong>
+                <span class="step-status-pill" id="step-badge-2">Pending</span>
+              </div>
+              <p class="step-detail" id="step-detail-2">Waiting to match job description keywords and detect deductions...</p>
+            </div>
+          </div>
+          <div class="step-row pending" id="step-row-3">
+            <div class="step-dot">3</div>
+            <div class="step-info">
+              <div class="step-title-line">
+                <strong>3. Gemini AI Tailor &amp; HR Outreach</strong>
+                <span class="step-status-pill" id="step-badge-3">Pending</span>
+              </div>
+              <p class="step-detail" id="step-detail-3">Waiting to generate tailored summary, bullet rewrites &amp; LinkedIn HR DM...</p>
+            </div>
+          </div>
+          <div class="step-row pending" id="step-row-4">
+            <div class="step-dot">4</div>
+            <div class="step-info">
+              <div class="step-title-line">
+                <strong>4. Finalize Report &amp; Claude Update Prompt</strong>
+                <span class="step-status-pill" id="step-badge-4">Pending</span>
+              </div>
+              <p class="step-detail" id="step-detail-4">Waiting to assemble final ATS report...</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESULTS SECTION -->
+      <section id="results-section" class="results-section hidden">
+        <div class="results-top">
+          <!-- Score Gauge -->
+          <div class="card score-card">
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 120 120" class="gauge-svg">
+                <circle cx="60" cy="60" r="52" class="gauge-bg" />
+                <circle cx="60" cy="60" r="52" class="gauge-fill" id="gauge-circle" />
+              </svg>
+              <div class="gauge-center">
+                <span id="score-number">0</span>
+                <small>/ 100</small>
+              </div>
+            </div>
+            <div id="grade-badge" class="grade-badge">Needs Tailoring</div>
+            <p id="score-summary-text" class="score-summary-text"></p>
+            <button id="save-tracker-btn" class="btn-secondary">Save to Job Tracker</button>
+          </div>
+
+          <!-- Breakdown -->
+          <div class="card breakdown-card">
+            <h3>Score Breakdown</h3>
+            <div id="breakdown-list" class="breakdown-list"></div>
+
+            <div class="stats-mini-grid" id="stats-mini-grid"></div>
+          </div>
+        </div>
+
+        <!-- Keywords -->
+        <div class="keywords-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Matched Keywords (<span id="matched-count">0</span>)</h3>
+            </div>
+            <div id="matched-keywords" class="chip-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Missing Keywords (<span id="missing-count">0</span>)</h3>
+              <button type="button" id="copy-missing-btn" class="btn-ghost btn-sm">Copy Missing</button>
+            </div>
+            <div id="missing-keywords" class="chip-list"></div>
+          </div>
+        </div>
+
+        <!-- Checklist & Actionable Tips -->
+        <div class="results-bottom">
+          <div class="card">
+            <h3>ATS Section & Formatting Checks</h3>
+            <ul id="section-checks" class="check-list"></ul>
+          </div>
+          <div class="card">
+            <h3>Actionable Improvements</h3>
+            <ul id="actionable-tips" class="tips-list"></ul>
+          </div>
+        </div>
+
+        <!-- Exact Score Deductions (Why Score Reduced & Where) -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Why Your ATS Score Was Reduced (Exact Mistakes &amp; Locations)</h3>
+            <span class="hint-tag" id="total-lost-badge">0 pts lost</span>
+          </div>
+          <div id="deductions-list" class="deductions-list"></div>
+        </div>
+
+        <!-- Ready-to-Copy Claude AI Prompt -->
+        <div class="card claude-prompt-card">
+          <div class="card-header">
+            <div>
+              <h3>Claude AI Resume Update Prompt (Overleaf LaTeX)</h3>
+              <p class="subtitle">Includes your exact mistakes, locations &amp; missing keywords — paste into Claude to get ready-to-compile Overleaf LaTeX code for your PDF</p>
+            </div>
+            <button type="button" id="copy-claude-btn" class="btn-secondary" style="margin-top:0">Copy Claude Prompt</button>
+          </div>
+          <textarea id="claude-prompt-box" rows="11" readonly></textarea>
+        </div>
+
+        <!-- AI Suggestions -->
+        <div id="ai-results-card" class="card ai-results-card hidden">
+          <div class="card-header">
+            <h3>Gemini AI Tailoring Coach</h3>
+            <span class="pill" id="ai-model-badge">gemini-helium</span>
+          </div>
+          <div id="ai-results-body"></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAB 2: JOB TRACKER -->
+    <section id="tab-tracker" class="tab-panel">
+      <div class="card daily-goal-card">
+        <div class="card-header" style="margin-bottom:8px">
+          <h3>Daily Application Target (Chennai Priority 1 &amp; Bengaluru Priority 2)</h3>
+          <span class="pill" id="daily-goal-text">0 / 20 Applied Today</span>
+        </div>
+        <div class="bar-track" style="height:12px">
+          <div class="bar-fill" id="daily-goal-bar" style="width:0%;background:var(--primary)"></div>
+        </div>
+      </div>
+      <div class="tracker-stats" id="tracker-stats"></div>
+      <div class="card">
+        <div class="card-header">
+          <h2>LinkedIn Job Application Tracker</h2>
+          <button type="button" id="refresh-tracker-btn" class="btn-ghost btn-sm">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table class="tracker-table">
+            <thead>
+              <tr>
+                <th>Role & Company</th>
+                <th>ATS Score</th>
+                <th>Status</th>
+                <th>Missing Keywords</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tracker-tbody"></tbody>
+          </table>
+          <p id="tracker-empty" class="empty-state hidden">
+            No jobs saved yet. Analyze a resume against a LinkedIn job description and click <strong>Save to Job Tracker</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PLAYBOOK -->
+    <section id="tab-playbook" class="tab-panel">
+      <div class="card playbook-card">
+        <h2>Complete LinkedIn + ATS Job Switch Plan</h2>
+        <p class="playbook-intro">
+          To maximize interview calls while keeping your LinkedIn account 100% safe (avoiding automated apply bots that can trigger account restrictions), follow this 4-step system:
+        </p>
+
+        <div class="playbook-steps">
+          <div class="step-box">
+            <span class="step-num">1</span>
+            <div>
+              <h3>Target 75+ ATS Score Before Applying</h3>
+              <p>Upload your master resume here and paste the LinkedIn Job Description. Aim for <strong>75% or higher</strong> by weaving missing technical skills and role-title keywords into your Summary and Experience bullets.</p>
+            </div>
+          </div>
+          <div class="step-box">
+            <span class="step-num">2</span>
+            <div>
+              <h3>Apply Within the First 24–48 Hours</h3>
+              <p>On LinkedIn Jobs, filter by <strong>Date Posted: Past 24 hours</strong> or <strong>Past Week</strong>. Early applicants with high ATS match scores get reviewed first.</p>
+            </div>
+          </div>
+          <div class="step-box">
+            <span class="step-num">3</span>
+            <div>
+              <h3>Save & Track Every Application</h3>
+              <p>Click <strong>Save to Job Tracker</strong> after scoring each role. Track whether you applied, got a recruiter screen, or need to follow up after 5–7 days.</p>
+            </div>
+          </div>
+          <div class="step-box">
+            <span class="step-num">4</span>
+            <div>
+              <h3>Daily Automation Habit</h3>
+              <p>Set a daily 30-minute block (or a scheduled daily reminder) to shortlist 5–10 high-fit LinkedIn jobs, tailor your resume to 75%+ here, and submit quality applications.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
